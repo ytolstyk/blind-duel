@@ -28,11 +28,14 @@ ACTIVITY = f"{PKG}/com.tolstykh.blindduel.MainActivity"
 PLAYER_NAME = "Ghost"  # generic on purpose: never ship a real name in store imagery
 
 # On-screen labels the scenario taps/waits for. They live in Compose code, not strings.xml, so a
-# rename in the app breaks capture here: MainMenuScreen ("Create Duel"), CreateScreen ("Marathon",
-# "Sniper Rifle", "Solo Test (Debug)"), SettingsScreen ("Trail theme"), DodgeButton ("DODGE").
+# rename in the app breaks capture here: MainMenuScreen ("Create Duel", "Tap to choose your avatar"),
+# AvatarPickerSheet ("Ghost avatar"), CreateScreen ("Marathon", "Sniper Rifle", "Solo Test (Debug)"),
+# SettingsScreen ("Color scheme"), DodgeButton ("DODGE").
 LABEL_CREATE = "Create Duel"
 LABEL_SETTINGS = "Settings"
-LABEL_SETTINGS_SECTION = "Trail theme"
+LABEL_SETTINGS_SECTION = "Color scheme"
+LABEL_NO_AVATAR = "Tap to choose your avatar"
+LABEL_AVATAR = "Ghost avatar"        # matches PLAYER_NAME
 LABEL_SOLO_TEST = "Solo Test (Debug)"
 LABEL_READY = "Ready"
 LABEL_DUEL_HUD = "DODGE"
@@ -42,6 +45,7 @@ LABEL_SNIPER = "Sniper Rifle"        # shows the aim reticle
 ADB_TIMEOUT_S = 60
 WAIT_POLL_S = 0.2
 NAME_MAX_CHARS = 24
+NAME_SAVE_SETTLE_S = 2.0
 DUEL_BURST_S = 60                    # how long to keep taking duel frames
 FRAME_INTERVAL_S = 0.2               # pause between frames so capture doesn't starve the emulator
 SWIPE_EVERY_S = 5
@@ -49,6 +53,7 @@ SWIPE_DURATION_MS = 2400
 SWIPE_FRAMES_PER_DIRECTION = 12
 SWIPE_REACH = (0.22, 0.27)           # sideways reach (fraction of w) and target y (fraction of h)
 DUEL_START_TIMEOUT_S = 30
+AVATAR_PROMPT_TIMEOUT_S = 3          # absent on a device that has already picked one
 
 
 class ScreenNotFound(RuntimeError):
@@ -171,13 +176,25 @@ def restart_app(d: Device) -> None:
     d.wait_for(LABEL_CREATE)
 
 
+def pick_avatar_if_needed(d: Device) -> None:
+    """A fresh install must pick an avatar before it can create a duel."""
+    try:
+        prompt = d.wait_for(LABEL_NO_AVATAR, timeout=AVATAR_PROMPT_TIMEOUT_S)
+    except ScreenNotFound:
+        return
+    d.tap_node(prompt)
+    d.tap(LABEL_AVATAR, settle=1.0)
+
+
 def set_player_name(d: Device) -> None:
     d.tap(cls="EditText", settle=0.5)
     d.sh("input keyevent KEYCODE_MOVE_END " + " ".join(["KEYCODE_DEL"] * NAME_MAX_CHARS))
     d.sh(f"input text {shlex.quote(PLAYER_NAME)}")
     d.sh("input keyevent KEYCODE_BACK")
+    time.sleep(NAME_SAVE_SETTLE_S)  # the app debounces the write; force-stopping sooner loses it
     # Relaunch so the (DataStore-persisted) name shows without a focused text field.
     restart_app(d)
+    d.wait_for(PLAYER_NAME)         # fail loudly rather than shoot an empty name field
 
 
 def shoot_static_screens(d: Device) -> None:
@@ -236,6 +253,7 @@ def main() -> None:
     try:
         enable_demo_mode(d)
         restart_app(d)
+        pick_avatar_if_needed(d)
         set_player_name(d)
         shoot_static_screens(d)
         if not a.skip_duel:

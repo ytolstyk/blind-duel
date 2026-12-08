@@ -18,7 +18,7 @@ FEATURES
 • Feel it: haptic feedback on fire and hit, plus a pulse when your rival gets close. Sound, haptics and screen shake are all adjustable.
 • Replay: watch a top-down replay of the duel you just played.
 • Forgiving connection: a brief drop doesn't end the match, the game waits while the phones reconnect.
-• Make it yours: pick your trail colour and the look of the particle backdrop. Dark mode by default.
+• Make it yours: pick an animated avatar, one of six colour schemes, your trail colour and the particle backdrop. Dark mode by default.
 • No ads. No account.
 
 WHAT YOU NEED

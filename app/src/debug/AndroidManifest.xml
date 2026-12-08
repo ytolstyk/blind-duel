@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!-- Debug builds only: every avatar side by side, for visual checks. Launch with
+             adb shell am start -n com.tolstykh.blindduel.debug/com.tolstykh.blindduel.debug.AvatarGalleryActivity -->
+        <activity
+            android:name=".debug.AvatarGalleryActivity"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.BlindDuel" />
+    </application>
+</manifest>

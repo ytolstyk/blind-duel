@@ -1,15 +1,19 @@
 package com.tolstykh.blindduel.data
 
 import android.content.Context
+import android.util.Log
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.tolstykh.blindduel.appPrefsDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -24,6 +28,9 @@ class AppPreferencesRepository @Inject constructor(
     private val shakeIntensityKey = intPreferencesKey("shake_intensity")
     private val trailThemeKey = stringPreferencesKey("trail_theme")
     private val particleThemeKey = stringPreferencesKey("particle_theme")
+
+    private val colorThemeKey = stringPreferencesKey("color_theme")
+    private val avatarKey = stringPreferencesKey("avatar")
 
     val isDarkMode: Flow<Boolean> = context.appPrefsDataStore.data
         .map { prefs -> prefs[darkModeKey] ?: DEFAULT_DARK_MODE }
@@ -45,15 +52,29 @@ class AppPreferencesRepository @Inject constructor(
         .map { prefs -> prefs[shakeIntensityKey] ?: DEFAULT_SHAKE_INTENSITY }
         .distinctUntilChanged()
 
-    // A stored name from a future/renamed enum entry falls back to the default rather than
-    // crashing enumValueOf — the same defensive parsing as SessionCode's decodeQrPayload.
     val trailTheme: Flow<TrailTheme> = context.appPrefsDataStore.data
-        .map { prefs -> prefs[trailThemeKey]?.let { runCatching { enumValueOf<TrailTheme>(it) }.getOrNull() } ?: DEFAULT_TRAIL_THEME }
+        .map { prefs -> enumValueOrNull<TrailTheme>(prefs[trailThemeKey]) ?: DEFAULT_TRAIL_THEME }
         .distinctUntilChanged()
 
     val particleTheme: Flow<ParticleTheme> = context.appPrefsDataStore.data
-        .map { prefs -> prefs[particleThemeKey]?.let { runCatching { enumValueOf<ParticleTheme>(it) }.getOrNull() } ?: DEFAULT_PARTICLE_THEME }
+        .map { prefs -> enumValueOrNull<ParticleTheme>(prefs[particleThemeKey]) ?: DEFAULT_PARTICLE_THEME }
         .distinctUntilChanged()
+
+    val colorTheme: Flow<ColorTheme> = context.appPrefsDataStore.data
+        .map { prefs -> enumValueOrNull<ColorTheme>(prefs[colorThemeKey]) ?: DEFAULT_COLOR_THEME }
+        .distinctUntilChanged()
+
+    /** Null until the player has picked one. A read failure also emits null, so the player is
+     * offered the picker instead of being stuck behind buttons waiting on a value. */
+    val avatar: Flow<Avatar?> = context.appPrefsDataStore.data
+        .catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
+        .map { prefs -> Avatar.fromId(prefs[avatarKey]) }
+        .distinctUntilChanged()
+
+    // A stored name from a future/renamed enum entry falls back to the default rather than
+    // crashing enumValueOf — the same defensive parsing as SessionCode's decodeQrPayload.
+    private inline fun <reified T : Enum<T>> enumValueOrNull(name: String?): T? =
+        name?.let { runCatching { enumValueOf<T>(it) }.getOrNull() }
 
     suspend fun setDarkMode(dark: Boolean) {
         context.appPrefsDataStore.edit { prefs ->
@@ -97,6 +118,22 @@ class AppPreferencesRepository @Inject constructor(
         }
     }
 
+    suspend fun setColorTheme(theme: ColorTheme) {
+        context.appPrefsDataStore.edit { prefs ->
+            prefs[colorThemeKey] = theme.name
+        }
+    }
+
+    /** A failed write is swallowed: the caller already holds the pick in memory, so the only cost
+     * is being asked again next launch. */
+    suspend fun setAvatar(avatar: Avatar) {
+        try {
+            context.appPrefsDataStore.edit { prefs -> prefs[avatarKey] = avatar.id }
+        } catch (e: IOException) {
+            Log.w("AppPreferences", "Could not persist avatar", e)
+        }
+    }
+
     companion object {
         // BlindDuel's ambient duel visuals were designed dark-first, so dark mode is the
         // default. Shared so callers reading the preference before the first emission (e.g.
@@ -105,7 +142,8 @@ class AppPreferencesRepository @Inject constructor(
         const val DEFAULT_SOUND_VOLUME = 80
         const val DEFAULT_HAPTIC_INTENSITY = 100
         const val DEFAULT_SHAKE_INTENSITY = 100
-        val DEFAULT_TRAIL_THEME = TrailTheme.VIOLET
+        val DEFAULT_TRAIL_THEME = TrailTheme.MATCH
+        val DEFAULT_COLOR_THEME = ColorTheme.NEBULA
         val DEFAULT_PARTICLE_THEME = ParticleTheme.CLASSIC
     }
 }

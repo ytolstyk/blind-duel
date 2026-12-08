@@ -9,14 +9,16 @@ import com.tolstykh.blindduel.connection.ActiveGameConnection
 import com.tolstykh.blindduel.connection.ConnectionState
 import com.tolstykh.blindduel.connection.GameMessage
 import com.tolstykh.blindduel.connection.SessionCode
+import com.tolstykh.blindduel.connection.localHello
+import com.tolstykh.blindduel.data.Avatar
 import com.tolstykh.blindduel.game.GameSession
 import com.tolstykh.blindduel.game.MatchLength
 import com.tolstykh.blindduel.game.WeaponType
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 @HiltViewModel
 class CreateViewModel @Inject constructor(
@@ -67,7 +69,7 @@ class CreateViewModel @Inject constructor(
         connection.connectionState
             .onEach { state ->
                 if (state is ConnectionState.Connected) {
-                    connection.sendMessage(GameMessage.Hello(gameSession.localPlayerName, gameSession.matchMaxHealth))
+                    connection.sendMessage(gameSession.localHello())
                 }
             }
             .launchIn(viewModelScope)
@@ -78,6 +80,7 @@ class CreateViewModel @Inject constructor(
             .onEach { message ->
                 if (message is GameMessage.Hello) {
                     gameSession.recordOpponentName(message.name)
+                    gameSession.recordOpponentAvatar(Avatar.fromId(message.avatarId))
                     // Deliberately does NOT call gameSession.recordMatchMaxHealth(message.maxHealth)
                     // here: the host already set its own real choice above, and the joiner's Hello
                     // carries only a meaningless default. Adopting it here would silently clobber
@@ -124,6 +127,7 @@ class CreateViewModel @Inject constructor(
         isConnected = false
         handedOffToDuel = true
         gameSession.recordOpponentName(PRACTICE_DUMMY_NAME)
+        gameSession.recordOpponentAvatar(Avatar.entries.random())
         gameSession.enterPracticeMode(startingWeapon = soloTestWeapon, cratesEnabled = soloTestCratesEnabled)
         viewModelScope.launch { activeGameConnection.switchToLoopback(SOLO_TEST_SESSION_CODE) }
     }

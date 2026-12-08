@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.tolstykh.blindduel.connection.GameMessage
 import com.tolstykh.blindduel.connection.MessageOrigin
 import com.tolstykh.blindduel.connection.ReplayRecorder
+import com.tolstykh.blindduel.data.Avatar
 import com.tolstykh.blindduel.game.BearingModel
 import com.tolstykh.blindduel.game.GameConstants
 import com.tolstykh.blindduel.game.GameSession
@@ -43,6 +44,8 @@ class ReplayViewModel @Inject constructor(
 
     val localPlayerName: String = gameSession.localPlayerName
     val opponentName: String = gameSession.opponentName
+    val localAvatar: Avatar = gameSession.localAvatar
+    val opponentAvatar: Avatar = gameSession.opponentAvatar
     val wasTruncated: Boolean = replayRecorder.wasTruncated
     val matchMaxHealth: Int = gameSession.matchMaxHealth
 

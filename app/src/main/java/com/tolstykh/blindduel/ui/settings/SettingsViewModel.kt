@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tolstykh.blindduel.data.AppPreferencesRepository
+import com.tolstykh.blindduel.data.ColorTheme
 import com.tolstykh.blindduel.data.ParticleTheme
 import com.tolstykh.blindduel.data.TrailTheme
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -33,6 +34,8 @@ class SettingsViewModel @Inject constructor(
     var trailTheme by mutableStateOf(AppPreferencesRepository.DEFAULT_TRAIL_THEME)
         private set
     var particleTheme by mutableStateOf(AppPreferencesRepository.DEFAULT_PARTICLE_THEME)
+        private set
+    var colorTheme by mutableStateOf(AppPreferencesRepository.DEFAULT_COLOR_THEME)
         private set
 
     private var saveSoundVolumeJob: Job? = null
@@ -71,6 +74,9 @@ class SettingsViewModel @Inject constructor(
         appPrefs.particleTheme
             .onEach { particleTheme = it }
             .launchIn(viewModelScope)
+        appPrefs.colorTheme
+            .onEach { colorTheme = it }
+            .launchIn(viewModelScope)
     }
 
     fun onDarkModeChanged(dark: Boolean) {
@@ -103,6 +109,11 @@ class SettingsViewModel @Inject constructor(
     fun onParticleThemeSelected(theme: ParticleTheme) {
         particleTheme = theme
         viewModelScope.launch { appPrefs.setParticleTheme(theme) }
+    }
+
+    fun onColorThemeSelected(theme: ColorTheme) {
+        colorTheme = theme
+        viewModelScope.launch { appPrefs.setColorTheme(theme) }
     }
 
     private companion object {

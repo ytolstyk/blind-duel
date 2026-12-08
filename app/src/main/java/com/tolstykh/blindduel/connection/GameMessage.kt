@@ -15,9 +15,16 @@ sealed interface GameMessage {
     // joiner adopts it (clamped on receipt — see JoinViewModel) and the host's own Hello-
     // received handler deliberately ignores it, since the joiner never picks one of its own.
     // Defaults to the standard match length so an unset value is never a plausible-looking lie.
+    // avatarId is a String rather than the Avatar enum so an id from a newer build can never fail
+    // decoding (older builds ignore the field entirely). It is only ever used as a lookup key via
+    // Avatar.fromId, never displayed.
     @Serializable
     @SerialName("hello")
-    data class Hello(val name: String, val maxHealth: Int = GameConstants.MAX_PLAYER_HEALTH) : GameMessage
+    data class Hello(
+        val name: String,
+        val maxHealth: Int = GameConstants.MAX_PLAYER_HEALTH,
+        val avatarId: String? = null,
+    ) : GameMessage
 
     @Serializable
     @SerialName("ready_for_duel")

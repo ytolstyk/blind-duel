@@ -47,13 +47,13 @@ DEVICES: Dict[str, Device] = {
 SHOTS: List[Shot] = [
     Shot("two_phones", "mainmenu", "Two phones.\n*One duel.*"),
     Shot("qr_pairing", "create", "Pair in seconds\nwith a *QR code*"),
-    Shot("calibrate", "countdown", "Face your rival\nand *calibrate*"),
+    Shot("calibrate", "calibration", "Face your rival\nand *calibrate*"),
     Shot("aim_fire", "aim", "Drag to aim.\n*Release to fire.*"),
     Shot("crates", "crate", "Shoot crates for\n*new weapons*"),
     Shot("weapons", "cone", "Five weapons.\n*Five playstyles.*"),
     Shot("dodge", "danger", "Feel it coming.\n*Dodge!*"),
     Shot("victory", "win", "Outsmart your\n*rival*"),
-    Shot("settings", "settings", "Tune haptics,\ntrails & *themes*"),
+    Shot("settings", "settings", "Six color schemes.\nMake it *yours*"),
 ]
 
 # ---- debug-UI cleanup tuning ------------------------------------------------------------------

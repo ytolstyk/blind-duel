@@ -1,5 +1,19 @@
 package com.tolstykh.blindduel.ui.settings
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.Role
+import com.tolstykh.blindduel.data.ColorTheme
+import com.tolstykh.blindduel.ui.theme.duelBackdrop
+import com.tolstykh.blindduel.ui.theme.palette
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,6 +41,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.tolstykh.blindduel.data.ParticleTheme
 import com.tolstykh.blindduel.data.TrailTheme
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     onBackPressed: () -> Unit,
@@ -56,6 +71,13 @@ fun SettingsScreen(
             Switch(checked = viewModel.isDarkMode, onCheckedChange = viewModel::onDarkModeChanged)
         }
 
+        Text("Color scheme", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = 8.dp))
+        ColorSchemePicker(
+            selected = viewModel.colorTheme,
+            dark = viewModel.isDarkMode,
+            onSelected = viewModel::onColorThemeSelected,
+        )
+
         SettingsSectionHeader("Audio")
         LabeledPercentSlider(
             label = "Sound volume",
@@ -80,7 +102,7 @@ fun SettingsScreen(
         )
 
         SettingsSectionHeader("Trail theme")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TrailTheme.entries.forEach { theme ->
                 FilterChip(
                     selected = viewModel.trailTheme == theme,
@@ -91,7 +113,7 @@ fun SettingsScreen(
         }
 
         SettingsSectionHeader("Particle theme")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ParticleTheme.entries.forEach { theme ->
                 FilterChip(
                     selected = viewModel.particleTheme == theme,
@@ -100,6 +122,43 @@ fun SettingsScreen(
                 )
             }
         }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ColorSchemePicker(selected: ColorTheme, dark: Boolean, onSelected: (ColorTheme) -> Unit) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.selectableGroup(),
+    ) {
+        ColorTheme.entries.forEach { theme ->
+            ColorSchemeSwatch(theme = theme, dark = dark, isSelected = theme == selected, onClick = { onSelected(theme) })
+        }
+    }
+}
+
+/** A round preview of one scheme: its backdrop, with a dot each for its accent and "you" colors. */
+@Composable
+private fun ColorSchemeSwatch(theme: ColorTheme, dark: Boolean, isSelected: Boolean, onClick: () -> Unit) {
+    val preview = theme.palette(dark)
+    val ringColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.selectable(selected = isSelected, onClick = onClick, role = Role.RadioButton),
+    ) {
+        Canvas(
+            Modifier
+                .size(56.dp)
+                .clip(CircleShape)
+                .duelBackdrop(preview)
+                .border(if (isSelected) 3.dp else 1.dp, ringColor, CircleShape),
+        ) {
+            drawCircle(preview.accent, radius = size.width * 0.17f, center = Offset(size.width * 0.35f, size.height * 0.42f))
+            drawCircle(preview.self, radius = size.width * 0.13f, center = Offset(size.width * 0.66f, size.height * 0.62f))
+        }
+        Text(theme.displayName, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
     }
 }
 

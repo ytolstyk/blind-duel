@@ -1,6 +1,16 @@
 # Changelog
 
 ## [Unreleased]
+### Added
+- Animated avatars: pick one of ten before your first duel (Atom, Cat, Owl, Jellyfish, Ghost, Planet, Slime, Robot, Pufferfish, Wisp), and change it any time by tapping it on the main menu. Each is drawn in code with its own idle motion and an occasional signature moment (orbiting electrons, a shivering cat, a tilting owl, a puffing pufferfish, a glitching robot, ...), and reacts to firing, taking a hit, running low on health, winning and losing. Existing players are asked to pick one the next time they create or join.
+- Each player's avatar is sent to the opponent and shown on a new calibration face-off, the result screen and the replay. The live Duel screen still never shows the opponent.
+- Color schemes (Settings → Appearance): Nebula (the original look), Sunset, Abyss, Grove, Synthwave and Ink, each with dark and light variants. Local to your phone; warning colors (incoming fire, laser, crates, reload zone) stay the same in all of them.
+- Main menu now has an animated backdrop and your avatar front and center, and scrolls on small screens.
+- Debug builds include an avatar gallery activity for previewing every avatar, mood and scheme.
+
+### Changed
+- New default trail theme "Match", which follows the color scheme. An explicitly chosen trail theme is kept.
+- The particle theme "Classic" is renamed "Match" and follows the color scheme.
 
 ## [1.2] - 2026-11-24
 ### Added

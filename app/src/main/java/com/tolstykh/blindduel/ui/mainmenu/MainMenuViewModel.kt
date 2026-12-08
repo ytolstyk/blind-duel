@@ -7,15 +7,24 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tolstykh.blindduel.connection.ActiveGameConnection
 import com.tolstykh.blindduel.data.AppPreferencesRepository
+import com.tolstykh.blindduel.data.Avatar
 import com.tolstykh.blindduel.game.GameConstants
 import com.tolstykh.blindduel.game.GameSession
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
-import javax.inject.Inject
+
+/** [Loading] is distinct from [Unchosen] so a returning player isn't shown the picker in the
+ * moment before their stored avatar has been read. */
+sealed interface AvatarSelection {
+    data object Loading : AvatarSelection
+    data object Unchosen : AvatarSelection
+    data class Chosen(val avatar: Avatar) : AvatarSelection
+}
 
 @HiltViewModel
 class MainMenuViewModel @Inject constructor(
@@ -26,11 +35,30 @@ class MainMenuViewModel @Inject constructor(
     var playerName by mutableStateOf("")
         private set
 
+    var avatarSelection by mutableStateOf<AvatarSelection>(AvatarSelection.Loading)
+        private set
+
+    var particleTheme by mutableStateOf(AppPreferencesRepository.DEFAULT_PARTICLE_THEME)
+        private set
+
     private var saveNameJob: Job? = null
 
     init {
         appPrefs.playerName
             .onEach { playerName = it }
+            .launchIn(viewModelScope)
+        appPrefs.particleTheme
+            .onEach { particleTheme = it }
+            .launchIn(viewModelScope)
+        appPrefs.avatar
+            .onEach { stored ->
+                if (stored != null) {
+                    avatarSelection = AvatarSelection.Chosen(stored)
+                } else if (avatarSelection == AvatarSelection.Loading) {
+                    // Only ever from Loading: a stale "nothing stored" must not undo a fresh pick.
+                    avatarSelection = AvatarSelection.Unchosen
+                }
+            }
             .launchIn(viewModelScope)
     }
 
@@ -45,18 +73,28 @@ class MainMenuViewModel @Inject constructor(
         }
     }
 
-    private fun commitPlayerName() {
+    /** Takes effect immediately, before the write completes: the player may proceed straight to
+     * Create/Join, which must already send this avatar. */
+    fun onAvatarPicked(avatar: Avatar) {
+        avatarSelection = AvatarSelection.Chosen(avatar)
+        gameSession.recordLocalAvatar(avatar)
+        viewModelScope.launch { appPrefs.setAvatar(avatar) }
+    }
+
+    private fun commitPlayerProfile() {
         gameSession.recordLocalPlayerName(playerName)
+        (avatarSelection as? AvatarSelection.Chosen)?.let { gameSession.recordLocalAvatar(it.avatar) }
+        gameSession.recordOpponentAvatar(null) // clear the previous match's opponent
     }
 
     fun prepareToHost() {
-        commitPlayerName()
+        commitPlayerProfile()
         gameSession.exitPracticeMode()
         activeGameConnection.selectNearby()
     }
 
     fun prepareToJoin() {
-        commitPlayerName()
+        commitPlayerProfile()
         gameSession.exitPracticeMode()
         // The joiner's real match length arrives later via the host's Hello — reset to the
         // constant default here so a value left over from a previous match (as either host or

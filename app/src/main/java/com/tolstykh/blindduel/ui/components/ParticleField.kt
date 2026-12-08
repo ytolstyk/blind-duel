@@ -19,7 +19,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import com.tolstykh.blindduel.game.GameConstants
-import com.tolstykh.blindduel.ui.theme.DuelParticle
+import com.tolstykh.blindduel.ui.theme.LocalDuelPalette
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -58,7 +58,7 @@ private data class Particle(
 fun ParticleField(
     modifier: Modifier = Modifier,
     deviceTilt: Offset = Offset.Zero,
-    particleColor: Color = DuelParticle,
+    particleColor: Color = LocalDuelPalette.current.particle,
     activeProjectileOffset: () -> Offset? = { null },
 ) {
     val particles = remember {

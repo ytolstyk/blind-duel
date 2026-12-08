@@ -9,12 +9,14 @@ import com.tolstykh.blindduel.connection.ActiveGameConnection
 import com.tolstykh.blindduel.connection.ConnectionState
 import com.tolstykh.blindduel.connection.GameMessage
 import com.tolstykh.blindduel.connection.SessionCode
+import com.tolstykh.blindduel.connection.localHello
+import com.tolstykh.blindduel.data.Avatar
 import com.tolstykh.blindduel.game.GameSession
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 @HiltViewModel
 class JoinViewModel @Inject constructor(
@@ -34,7 +36,7 @@ class JoinViewModel @Inject constructor(
         connection.connectionState
             .onEach { state ->
                 if (state is ConnectionState.Connected) {
-                    connection.sendMessage(GameMessage.Hello(gameSession.localPlayerName))
+                    connection.sendMessage(gameSession.localHello())
                 }
             }
             .launchIn(viewModelScope)
@@ -43,6 +45,7 @@ class JoinViewModel @Inject constructor(
             .onEach { message ->
                 if (message is GameMessage.Hello) {
                     gameSession.recordOpponentName(message.name)
+                    gameSession.recordOpponentAvatar(Avatar.fromId(message.avatarId))
                     // Adopt the host's chosen match length — the joiner never picks one of its
                     // own (see MainMenuScreen's host-only picker). The raw peer-supplied value
                     // is passed straight through: recordMatchMaxHealth itself clamps to the

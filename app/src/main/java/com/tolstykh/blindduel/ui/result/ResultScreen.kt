@@ -2,9 +2,11 @@ package com.tolstykh.blindduel.ui.result
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -14,14 +16,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.tolstykh.blindduel.data.Avatar
 import com.tolstykh.blindduel.game.DuelOutcome
+import com.tolstykh.blindduel.game.GameConstants
+import com.tolstykh.blindduel.ui.avatar.AnimatedAvatar
+import com.tolstykh.blindduel.ui.avatar.AvatarMood
 import com.tolstykh.blindduel.ui.components.LossFanfare
 import com.tolstykh.blindduel.ui.components.VictoryBalloons
-import com.tolstykh.blindduel.ui.theme.DuelAccentEmber
-import com.tolstykh.blindduel.ui.theme.DuelAccentViolet
+import com.tolstykh.blindduel.ui.theme.LocalDuelPalette
 
 @Composable
 fun ResultScreen(
@@ -38,10 +44,11 @@ fun ResultScreen(
     }
 
     val outcome = viewModel.outcome
+    val palette = LocalDuelPalette.current
     val titleColor = when (outcome) {
-        DuelOutcome.Win -> DuelAccentEmber
+        DuelOutcome.Win -> palette.self
         DuelOutcome.Loss -> MaterialTheme.colorScheme.error
-        DuelOutcome.Draw -> DuelAccentViolet
+        DuelOutcome.Draw -> palette.accent
         DuelOutcome.Ongoing -> MaterialTheme.colorScheme.onBackground
     }
 
@@ -71,29 +78,32 @@ fun ResultScreen(
             ) {
                 when (outcome) {
                     DuelOutcome.Loss -> LossFanfare(
+                        avatar = viewModel.myAvatar,
                         modifier = Modifier.fillMaxSize(),
                         color = titleColor,
                         onExploded = viewModel::onLossExploded,
                     )
-                    DuelOutcome.Win -> Text(
-                        text = "You Win",
-                        style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.Bold),
-                        color = titleColor,
-                    )
-                    DuelOutcome.Draw -> Text(
-                        text = "Draw",
-                        style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.Bold),
-                        color = titleColor,
-                    )
+                    DuelOutcome.Win -> OutcomeHeadline(viewModel.myAvatar, AvatarMood.HAPPY, "You Win", titleColor)
+                    DuelOutcome.Draw -> OutcomeHeadline(viewModel.myAvatar, AvatarMood.IDLE, "Draw", titleColor)
                     DuelOutcome.Ongoing -> {}
                 }
             }
 
-            Text(
-                text = "vs ${viewModel.opponentName}",
-                style = MaterialTheme.typography.titleMedium,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(bottom = 32.dp),
-            )
+            ) {
+                AnimatedAvatar(
+                    avatar = viewModel.opponentAvatar,
+                    compact = true,
+                    modifier = Modifier.size(GameConstants.AVATAR_RESULT_OPPONENT_SIZE_DP.dp),
+                )
+                Text(
+                    text = "vs ${viewModel.opponentName}",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(start = 12.dp),
+                )
+            }
 
             Button(
                 onClick = viewModel::onRematchClicked,
@@ -116,5 +126,18 @@ fun ResultScreen(
                 modifier = Modifier.padding(top = 12.dp),
             ) { Text("Quit to Menu") }
         }
+    }
+}
+
+@Composable
+private fun OutcomeHeadline(avatar: Avatar, mood: AvatarMood, title: String, titleColor: Color) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        AnimatedAvatar(avatar = avatar, mood = mood, modifier = Modifier.size(GameConstants.RESULT_AVATAR_SIZE_DP.dp * GameConstants.RESULT_AVATAR_BOUNDS_SCALE))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.Bold),
+            color = titleColor,
+            modifier = Modifier.padding(top = 16.dp),
+        )
     }
 }

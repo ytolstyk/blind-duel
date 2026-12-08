@@ -1,5 +1,6 @@
 package com.tolstykh.blindduel.game
 
+import com.tolstykh.blindduel.data.Avatar
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -19,6 +20,13 @@ class GameSession @Inject constructor() {
     var localPlayerName: String = "Player"
         private set
     var opponentName: String = "Opponent"
+        private set
+
+    /** Cosmetic only. [Avatar.FALLBACK] until recorded (which is also what a screen restored after
+     * process death sees), and for an opponent whose build sends none. */
+    var localAvatar: Avatar = Avatar.FALLBACK
+        private set
+    var opponentAvatar: Avatar = Avatar.FALLBACK
         private set
 
     var myBaselineHeadingDegrees: Float? = null
@@ -59,6 +67,15 @@ class GameSession @Inject constructor() {
 
     fun recordOpponentName(name: String) {
         opponentName = name
+    }
+
+    fun recordLocalAvatar(avatar: Avatar) {
+        localAvatar = avatar
+    }
+
+    /** Null means the peer sent no avatar, or one this build doesn't know. */
+    fun recordOpponentAvatar(avatar: Avatar?) {
+        opponentAvatar = avatar ?: Avatar.FALLBACK
     }
 
     /** Called from Solo Test's entry point with the Create screen's chosen options, in one atomic

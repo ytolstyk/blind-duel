@@ -25,7 +25,10 @@ class MainActivity : ComponentActivity() {
             val isDark by appPrefs.isDarkMode.collectAsStateWithLifecycle(
                 initialValue = AppPreferencesRepository.DEFAULT_DARK_MODE,
             )
-            BlindDuelTheme(darkTheme = isDark) {
+            val colorTheme by appPrefs.colorTheme.collectAsStateWithLifecycle(
+                initialValue = AppPreferencesRepository.DEFAULT_COLOR_THEME,
+            )
+            BlindDuelTheme(darkTheme = isDark, colorTheme = colorTheme) {
                 Navigation(modifier = Modifier.fillMaxSize())
             }
         }

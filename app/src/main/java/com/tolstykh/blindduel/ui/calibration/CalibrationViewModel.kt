@@ -10,17 +10,18 @@ import com.tolstykh.blindduel.connection.GameMessage
 import com.tolstykh.blindduel.connection.quit
 import com.tolstykh.blindduel.connection.reconnectStatus
 import com.tolstykh.blindduel.connection.sessionEndedEvents
+import com.tolstykh.blindduel.data.Avatar
 import com.tolstykh.blindduel.game.BearingModel
 import com.tolstykh.blindduel.game.GameConstants
 import com.tolstykh.blindduel.game.GameSession
 import com.tolstykh.blindduel.sensor.MotionProvider
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /** Explicit states for the mutual-Ready → synchronized-countdown → baseline-exchange handshake. */
 sealed interface CalibrationPhase {
@@ -38,6 +39,9 @@ class CalibrationViewModel @Inject constructor(
 ) : ViewModel() {
 
     val opponentName: String get() = gameSession.opponentName
+    val myName: String get() = gameSession.localPlayerName
+    val myAvatar: Avatar get() = gameSession.localAvatar
+    val opponentAvatar: Avatar get() = gameSession.opponentAvatar
 
     var phase by mutableStateOf<CalibrationPhase>(CalibrationPhase.AwaitingBothReady)
         private set

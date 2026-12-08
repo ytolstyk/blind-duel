@@ -1,6 +1,7 @@
 # Play Store listing assets
 
-Everything uploaded to the Play Console listing lives here so it's versioned with the app.
+Everything uploaded to the Play Console listing lives here. Listing text and tools are versioned with
+the app; the images (`screenshots/`, `raw/`, `graphics/`) are gitignored and exist only locally.
 
 ```
 store/
@@ -57,7 +58,8 @@ python3 store/tools/capture_screenshots.py --serial emulator-5554 --out /tmp/raw
 This writes the static screens (`mainmenu`, `settings`, `create`, `calibration`, `countdown`) plus a
 ~60 s burst of `duel_NNN.png` frames. Picking frames is a manual curation step: flip through the burst
 and copy the best ones into `store/raw/<device>/` under the names `compose_screenshots.py` expects
-(`aim`, `crate`, `cone`, `win`, `danger`, plus the static ones). A shot is skipped for a device if its
+(`aim`, `crate`, `cone`, `win`, `danger`, plus the static `mainmenu`, `create`, `calibration` and
+`settings`). A shot is skipped for a device if its
 raw frame is missing (e.g. a 10" run that never wins has no `win`). `--skip-duel` re-shoots only the
 static screens.
 

@@ -97,8 +97,24 @@ object GameConstants {
     const val PROJECTILE_PUSH_RADIUS_PX = 90f
     const val PROJECTILE_PUSH_STRENGTH_PX = 46f
 
-    // Character
+    // Character. CHARACTER_SIZE_DP sizes the impact explosion/debris around the local player; the
+    // avatar itself is drawn within AVATAR_DUEL_BOUNDS_RADIUS_DP.
     const val CHARACTER_SIZE_DP = 72f
+
+    // Avatars (purely cosmetic — never consulted by hit-testing). The duel radius covers every
+    // moving part, and together with the flinch shake must stay inside the incoming sniper dot's
+    // inner edge (SNIPER_AIM_DOT_ORBIT_RADIUS_DP - SNIPER_AIM_DOT_RADIUS_DP) — see AvatarSizingTest.
+    const val AVATAR_DUEL_BOUNDS_RADIUS_DP = 40f
+    const val AVATAR_FLINCH_SHAKE_DP = 2f
+    const val AVATAR_FLINCH_CYCLES = 4f
+    const val AVATAR_RECOIL_SQUASH = 0.14f
+    const val AVATAR_HIT_REACTION_MS = 450
+    const val AVATAR_RECOIL_MS = 220
+    const val AVATAR_NERVOUS_HEALTH = 1
+    const val AVATAR_MENU_SIZE_DP = 128f
+    const val AVATAR_PICKER_SIZE_DP = 88f
+    const val AVATAR_FACE_OFF_SIZE_DP = 112f
+    const val AVATAR_RESULT_OPPONENT_SIZE_DP = 56f
 
     // Damage feedback
     const val DAMAGE_FLASH_DURATION_MS = 300L
@@ -239,12 +255,11 @@ object GameConstants {
 
     // Spectator/replay mode — in-memory recording of a duel's GameMessage stream (see
     // ReplayRecorder), reconstructed and replayed on ReplayScreen as a zoomed-out top-down view.
-    const val REPLAY_PHONE_SILHOUETTE_WIDTH_DP = 14f
-    const val REPLAY_PHONE_SILHOUETTE_HEIGHT_DP = 26f
-    const val REPLAY_DOT_RADIUS_DP = 8f
+    const val REPLAY_AVATAR_RADIUS_DP = 20f
+    const val REPLAY_RING_GAP_DP = 3f
+    const val REPLAY_HEADING_WEDGE_LENGTH_DP = 10f
     const val REPLAY_VIEW_PADDING_METERS = 1.5f
     const val REPLAY_PLAYBACK_TICK_MS = 120L
-    const val REPLAY_HIT_FLASH_RING_RADIUS_MULTIPLIER = 2.2f
     // Generously sized so hitting this should be rare in real play (a 15+ minute duel at full
     // broadcast cadence is a few thousand entries) — and hitting it sets ReplayRecorder.
     // wasTruncated rather than silently dropping the match's likely-decisive final messages.
@@ -382,7 +397,12 @@ object GameConstants {
     // (both funnel through the same DuelScreen -> Result nav destination), so these effects
     // apply identically to both. Purely cosmetic, no gameplay effect.
     const val RESULT_AVATAR_SIZE_DP = 96f
+    /** The result avatar's bounds relative to [RESULT_AVATAR_SIZE_DP], which sizes the loss burst. */
+    const val RESULT_AVATAR_BOUNDS_SCALE = 1.5f
     const val RESULT_AVATAR_HOLD_DURATION_MS = 350L
+    // Measured from the start of the text fly-in, once the burst has cleared.
+    const val RESULT_AVATAR_RETURN_DELAY_MS = 700L
+    const val RESULT_AVATAR_RETURN_FADE_MS = 500
     // The avatar's brief "puff up" beat right as it starts bursting, before fading out — also
     // used to derive the remaining fade-out duration below so the two stay in lockstep.
     const val RESULT_AVATAR_OVERSHOOT_DURATION_MS = 120

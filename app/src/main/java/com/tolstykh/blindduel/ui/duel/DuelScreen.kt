@@ -16,17 +16,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -37,7 +38,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
@@ -45,12 +45,15 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.tolstykh.blindduel.game.ConnectionQuality
 import com.tolstykh.blindduel.game.CrateMath
 import com.tolstykh.blindduel.game.DuelOutcome
 import com.tolstykh.blindduel.game.GameConstants
 import com.tolstykh.blindduel.game.HitTest
 import com.tolstykh.blindduel.game.WeaponType
-import com.tolstykh.blindduel.game.ConnectionQuality
+import com.tolstykh.blindduel.ui.avatar.AnimatedAvatar
+import com.tolstykh.blindduel.ui.avatar.AvatarMood
 import com.tolstykh.blindduel.ui.components.CALIBRATION_ALIGNMENT_HINT
 import com.tolstykh.blindduel.ui.components.COMPASS_ACCURACY_HINT
 import com.tolstykh.blindduel.ui.components.ConnectionQualityDot
@@ -62,18 +65,17 @@ import com.tolstykh.blindduel.ui.components.LabeledHealthDots
 import com.tolstykh.blindduel.ui.components.ParticleField
 import com.tolstykh.blindduel.ui.components.ParticleSeed
 import com.tolstykh.blindduel.ui.components.ReconnectingOverlay
+import com.tolstykh.blindduel.ui.components.ReloadRing
 import com.tolstykh.blindduel.ui.components.drawExplosion
 import com.tolstykh.blindduel.ui.components.drawOmnidirectionalParticles
 import com.tolstykh.blindduel.ui.components.offsetFromCenter
 import com.tolstykh.blindduel.ui.components.randomSpraySeeds
-import com.tolstykh.blindduel.ui.components.ReloadRing
-import com.tolstykh.blindduel.ui.theme.DuelAccentEmber
-import com.tolstykh.blindduel.ui.theme.DuelAccentViolet
-import com.tolstykh.blindduel.ui.theme.DuelAccentVioletDim
 import com.tolstykh.blindduel.ui.theme.DuelCrateAccent
 import com.tolstykh.blindduel.ui.theme.DuelIncomingDanger
 import com.tolstykh.blindduel.ui.theme.DuelIncomingDangerDim
 import com.tolstykh.blindduel.ui.theme.DuelLaserBeam
+import com.tolstykh.blindduel.ui.theme.LocalDuelPalette
+import com.tolstykh.blindduel.ui.theme.duelBackdrop
 import com.tolstykh.blindduel.ui.theme.headColor
 import com.tolstykh.blindduel.ui.theme.paletteColor
 import com.tolstykh.blindduel.ui.theme.tailColor
@@ -98,6 +100,7 @@ fun DuelScreen(
     val outgoingShot = viewModel.outgoingShot
     val incomingShot = viewModel.incomingShot
     val activeCrate = viewModel.activeCrate
+    val palette = LocalDuelPalette.current
 
     LaunchedEffect(uiState.outcome) {
         if (uiState.outcome != DuelOutcome.Ongoing) onDuelOver()
@@ -226,7 +229,7 @@ fun DuelScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .duelBackdrop(palette)
             .pointerInput(Unit) {
                 detectDragGestures(
                     onDragStart = { start -> viewModel.onAimDrag(start - centerOf(size)) },
@@ -249,13 +252,15 @@ fun DuelScreen(
                 projectileProgress = projectileProgress,
                 incomingShot = incomingShot,
                 incomingProjectileProgress = incomingProjectileProgress,
-                particleColor = uiState.particleTheme.paletteColor,
+                particleColor = uiState.particleTheme.paletteColor(palette),
                 modifier = Modifier.fillMaxSize(),
             )
 
+            // Three layers, bottom to top: aim indicator, the avatar (its own composable so its
+            // every-frame redraw doesn't drag the rest of the scene along), then everything that
+            // flies at or past it.
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val center = Offset(size.width / 2f, size.height / 2f)
-                val characterRadiusPx = GameConstants.CHARACTER_SIZE_DP.dp.toPx() / 2f
 
                 if (uiState.damageFlash) {
                     uiState.damageDirectionDegrees?.let { angleDegrees ->
@@ -263,19 +268,28 @@ fun DuelScreen(
                     }
                 }
 
-                // Dimmed while out of ammo: aimDrag now stays live even mid-reload (crate
-                // targeting needs it), so a reduced-alpha aim line/character is the visible
-                // "you can still aim but can't shoot yet" signal instead of looking identical
-                // to a normal, ready-to-fire aim.
-                val canFireNow = !uiState.isReloading
-                val aimAlpha = if (canFireNow) 1f else GameConstants.OUT_OF_AMMO_AIM_ALPHA
-
+                // Dimmed while out of ammo: aimDrag stays live even mid-reload (crate targeting
+                // needs it), so a reduced-alpha aim line/avatar is the visible "you can still aim
+                // but can't shoot yet" signal instead of looking identical to a ready aim.
+                val aimAlpha = if (uiState.isReloading) GameConstants.OUT_OF_AMMO_AIM_ALPHA else 1f
                 aimDrag?.let { drag ->
-                    drawAimIndicator(uiState.equippedWeapon, drag, center, GameConstants.AIM_MAX_DRAG_RADIUS_DP.dp.toPx(), aimAlpha)
+                    drawAimIndicator(
+                        uiState.equippedWeapon, drag, center, GameConstants.AIM_MAX_DRAG_RADIUS_DP.dp.toPx(),
+                        palette.accent.copy(alpha = aimAlpha),
+                    )
                 }
+            }
 
-                val rotationDegrees = aimDrag?.let { HitTest.angleFromDrag(it.x, it.y) } ?: 0f
-                drawCharacter(rotationDegrees, center, characterRadiusPx, aimAlpha)
+            DuelAvatar(
+                viewModel = viewModel,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .size((GameConstants.AVATAR_DUEL_BOUNDS_RADIUS_DP * 2f).dp),
+            )
+
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val center = Offset(size.width / 2f, size.height / 2f)
+                val characterRadiusPx = GameConstants.CHARACTER_SIZE_DP.dp.toPx() / 2f
 
                 val projectileRadiusPx = GameConstants.PROJECTILE_SIZE_DP.dp.toPx() / 2f
                 val travelDistancePx = GameConstants.PROJECTILE_VISUAL_TRAVEL_DISTANCE_DP.dp.toPx()
@@ -292,8 +306,8 @@ fun DuelScreen(
                             distancePx = projectileProgress.value * outgoingDistancePx,
                             center = center,
                             radiusPx = projectileRadiusPx,
-                            headColor = uiState.trailTheme.headColor,
-                            tailColor = uiState.trailTheme.tailColor,
+                            headColor = uiState.trailTheme.headColor(palette),
+                            tailColor = uiState.trailTheme.tailColor(palette),
                             travelPhase = projectileProgress.value,
                             jitterDegrees = outgoingPelletJitters,
                         )
@@ -303,8 +317,8 @@ fun DuelScreen(
                             distancePx = projectileProgress.value * outgoingDistancePx,
                             center = center,
                             radiusPx = projectileRadiusPx,
-                            headColor = uiState.trailTheme.headColor,
-                            tailColor = uiState.trailTheme.tailColor,
+                            headColor = uiState.trailTheme.headColor(palette),
+                            tailColor = uiState.trailTheme.tailColor(palette),
                             travelPhase = projectileProgress.value,
                         )
                     }
@@ -425,7 +439,7 @@ fun DuelScreen(
         LabeledHealthDots(
             label = "YOU",
             remainingHealth = uiState.myHealth,
-            dotColor = DuelAccentEmber,
+            dotColor = palette.self,
             maxHealth = viewModel.matchMaxHealth,
             modifier = Modifier
                 .align(Alignment.TopStart)
@@ -462,7 +476,7 @@ fun DuelScreen(
             LabeledAmmoDots(
                 label = "AMMO",
                 roundsRemaining = uiState.roundsRemaining,
-                dotColor = DuelAccentEmber,
+                dotColor = palette.self,
                 onTap = viewModel::onManualReloadRequested,
                 horizontalAlignment = Alignment.End,
                 magazineSize = uiState.equippedWeaponConfig.magazineSize,
@@ -528,6 +542,43 @@ fun DuelScreen(
             reconnectingSinceMs = viewModel.reconnectingSinceMs,
         )
     }
+}
+
+// The local player's avatar. Eyes follow the aim, it squashes on firing, flinches and flashes
+// when hit, and gets jittery on its last health point. aimDrag/ammo are read inside lambdas
+// (draw/layer phase), so dragging never recomposes this.
+@Composable
+private fun DuelAvatar(viewModel: DuelViewModel, modifier: Modifier = Modifier) {
+    val hit = rememberDecayingPulse(viewModel.lastHitAtMs, GameConstants.AVATAR_HIT_REACTION_MS)
+    val recoil = rememberDecayingPulse(viewModel.lastFiredAtMs, GameConstants.AVATAR_RECOIL_MS)
+    val maxDragPx = with(LocalDensity.current) { GameConstants.AIM_MAX_DRAG_RADIUS_DP.dp.toPx() }
+    val isNervous by remember(viewModel) {
+        derivedStateOf { viewModel.uiState.myHealth <= GameConstants.AVATAR_NERVOUS_HEALTH }
+    }
+    AnimatedAvatar(
+        avatar = viewModel.myAvatar,
+        modifier = modifier,
+        mood = if (isNervous) AvatarMood.NERVOUS else AvatarMood.IDLE,
+        compact = true,
+        look = {
+            viewModel.aimDrag?.let { drag -> clampToMaxRadius(drag, maxDragPx) / maxDragPx } ?: Offset.Zero
+        },
+        hit = { hit.value },
+        recoil = { recoil.value },
+        alpha = { if (viewModel.uiState.isReloading) GameConstants.OUT_OF_AMMO_AIM_ALPHA else 1f },
+    )
+}
+
+/** Jumps to 1 each time [triggerKey] changes to a non-null value, then decays to 0. */
+@Composable
+private fun rememberDecayingPulse(triggerKey: Long?, durationMs: Int): Animatable<Float, AnimationVector1D> {
+    val pulse = remember(triggerKey) { Animatable(0f) }
+    LaunchedEffect(triggerKey) {
+        if (triggerKey == null) return@LaunchedEffect
+        pulse.snapTo(1f)
+        pulse.animateTo(0f, tween(durationMs, easing = LinearEasing))
+    }
+    return pulse
 }
 
 // connectionQuality can tick as often as every ~120ms in the happy path (see
@@ -636,7 +687,7 @@ private fun DuelReloadCompleteIndicator(triggerKey: Long?, modifier: Modifier = 
     if (alpha.value > 0f) {
         Text(
             text = "RELOADED",
-            color = DuelAccentEmber.copy(alpha = alpha.value),
+            color = LocalDuelPalette.current.self.copy(alpha = alpha.value),
             style = MaterialTheme.typography.labelLarge,
             modifier = modifier,
         )
@@ -663,7 +714,7 @@ private fun DuelHitIndicator(triggerKey: Long?, modifier: Modifier = Modifier) {
     if (alpha > 0f) {
         Text(
             text = "HIT",
-            color = DuelAccentViolet.copy(alpha = alpha),
+            color = LocalDuelPalette.current.accent.copy(alpha = alpha),
             style = MaterialTheme.typography.headlineMedium,
             modifier = modifier.offset(y = GameConstants.HIT_INDICATOR_VERTICAL_OFFSET_DP.dp),
         )
@@ -792,13 +843,13 @@ private fun DrawScope.drawDamageGlow(angleDegrees: Float, alpha: Float, center: 
  * what shape is drawn here). LASER draws nothing: its "aim line" is the full sweeping beam
  * itself (drawn separately once the beam starts — see the Canvas body), so this would otherwise
  * be a redundant second line on top of it. */
-private fun DrawScope.drawAimIndicator(weaponType: WeaponType, drag: Offset, center: Offset, maxRadiusPx: Float, alpha: Float) {
+private fun DrawScope.drawAimIndicator(weaponType: WeaponType, drag: Offset, center: Offset, maxRadiusPx: Float, color: Color) {
     when (weaponType) {
         WeaponType.LASER -> Unit
-        WeaponType.SHOTGUN -> drawShotgunAimCone(drag, center, maxRadiusPx, alpha)
-        WeaponType.SNIPER -> drawSniperAimReticle(drag, center, maxRadiusPx, alpha)
-        WeaponType.BOW -> drawBowAimArrow(drag, center, maxRadiusPx, alpha)
-        WeaponType.PISTOL -> drawAimLine(drag, center, maxRadiusPx, alpha)
+        WeaponType.SHOTGUN -> drawShotgunAimCone(drag, center, maxRadiusPx, color)
+        WeaponType.SNIPER -> drawSniperAimReticle(drag, center, maxRadiusPx, color)
+        WeaponType.BOW -> drawBowAimArrow(drag, center, maxRadiusPx, color)
+        WeaponType.PISTOL -> drawAimLine(drag, center, maxRadiusPx, color)
     }
 }
 
@@ -810,10 +861,10 @@ private fun clampToMaxRadius(drag: Offset, maxRadiusPx: Float): Offset {
     return if (distance <= maxRadiusPx) drag else drag * (maxRadiusPx / distance)
 }
 
-private fun DrawScope.drawAimLine(drag: Offset, center: Offset, maxRadiusPx: Float, alpha: Float) {
+private fun DrawScope.drawAimLine(drag: Offset, center: Offset, maxRadiusPx: Float, color: Color) {
     val clamped = clampToMaxRadius(drag, maxRadiusPx)
     drawLine(
-        color = DuelAccentViolet.copy(alpha = alpha),
+        color = color,
         start = center,
         end = center + clamped,
         strokeWidth = GameConstants.AIM_LINE_STROKE_WIDTH_DP.dp.toPx(),
@@ -831,7 +882,7 @@ private val bowAimArrowheadPath = Path()
 /** Shotgun's aim indicator: a widening cone (translucent fill + two edge lines) spanning
  * ±[GameConstants.SHOTGUN_AIM_CONE_HALF_ANGLE_DEGREES] around the aim angle, previewing the
  * spread the pellets will actually fan out into on fire. */
-private fun DrawScope.drawShotgunAimCone(drag: Offset, center: Offset, maxRadiusPx: Float, alpha: Float) {
+private fun DrawScope.drawShotgunAimCone(drag: Offset, center: Offset, maxRadiusPx: Float, color: Color) {
     val angleDegrees = HitTest.angleFromDrag(drag.x, drag.y)
     val halfAngle = GameConstants.SHOTGUN_AIM_CONE_HALF_ANGLE_DEGREES
     val leftEnd = center + offsetFromCenter(angleDegrees - halfAngle, maxRadiusPx)
@@ -843,10 +894,10 @@ private fun DrawScope.drawShotgunAimCone(drag: Offset, center: Offset, maxRadius
         lineTo(rightEnd.x, rightEnd.y)
         close()
     }
-    drawPath(path, color = DuelAccentViolet.copy(alpha = alpha * GameConstants.SHOTGUN_AIM_CONE_FILL_ALPHA_FACTOR))
+    drawPath(path, color = color.copy(alpha = color.alpha * GameConstants.SHOTGUN_AIM_CONE_FILL_ALPHA_FACTOR))
     val strokeWidthPx = GameConstants.AIM_LINE_STROKE_WIDTH_DP.dp.toPx()
-    drawLine(DuelAccentViolet.copy(alpha = alpha), center, leftEnd, strokeWidth = strokeWidthPx)
-    drawLine(DuelAccentViolet.copy(alpha = alpha), center, rightEnd, strokeWidth = strokeWidthPx)
+    drawLine(color, center, leftEnd, strokeWidth = strokeWidthPx)
+    drawLine(color, center, rightEnd, strokeWidth = strokeWidthPx)
 }
 
 // Fixed set of crosshair tick angles for drawSniperAimReticle — a file-scope FloatArray (not a
@@ -857,33 +908,33 @@ private val RETICLE_TICK_ANGLES_DEGREES = floatArrayOf(0f, 90f, 180f, 270f)
 /** Sniper's aim indicator: the usual line plus a target reticle (a ring with four crosshair
  * ticks) at its tip, previewing the weapon's narrow precision compared to every other weapon's
  * plain line/shape. */
-private fun DrawScope.drawSniperAimReticle(drag: Offset, center: Offset, maxRadiusPx: Float, alpha: Float) {
+private fun DrawScope.drawSniperAimReticle(drag: Offset, center: Offset, maxRadiusPx: Float, color: Color) {
     val clamped = clampToMaxRadius(drag, maxRadiusPx)
     val tip = center + clamped
     val strokeWidthPx = GameConstants.AIM_LINE_STROKE_WIDTH_DP.dp.toPx()
-    drawLine(DuelAccentViolet.copy(alpha = alpha), center, tip, strokeWidth = strokeWidthPx)
+    drawLine(color, center, tip, strokeWidth = strokeWidthPx)
 
     val reticleRadiusPx = GameConstants.SNIPER_AIM_RETICLE_RADIUS_DP.dp.toPx()
     val tickLengthPx = GameConstants.SNIPER_AIM_RETICLE_TICK_LENGTH_DP.dp.toPx()
     val tickStrokePx = strokeWidthPx * GameConstants.SNIPER_AIM_RETICLE_TICK_STROKE_FACTOR
-    drawCircle(DuelAccentViolet.copy(alpha = alpha), radius = reticleRadiusPx, center = tip, style = Stroke(width = tickStrokePx))
+    drawCircle(color, radius = reticleRadiusPx, center = tip, style = Stroke(width = tickStrokePx))
     for (tickAngle in RETICLE_TICK_ANGLES_DEGREES) {
         val tickStart = tip + offsetFromCenter(tickAngle, reticleRadiusPx)
         val tickEnd = tip + offsetFromCenter(tickAngle, reticleRadiusPx + tickLengthPx)
-        drawLine(DuelAccentViolet.copy(alpha = alpha), tickStart, tickEnd, strokeWidth = tickStrokePx)
+        drawLine(color, tickStart, tickEnd, strokeWidth = tickStrokePx)
     }
 }
 
 /** Bow's aim indicator: the usual line ending in a filled arrowhead pointing outward, rather
  * than a plain line's bare tip. */
-private fun DrawScope.drawBowAimArrow(drag: Offset, center: Offset, maxRadiusPx: Float, alpha: Float) {
+private fun DrawScope.drawBowAimArrow(drag: Offset, center: Offset, maxRadiusPx: Float, color: Color) {
     val clamped = clampToMaxRadius(drag, maxRadiusPx)
     val angleDegrees = HitTest.angleFromDrag(clamped.x, clamped.y)
     val tip = center + clamped
     val direction = offsetFromCenter(angleDegrees, 1f)
     val perpendicular = Offset(-direction.y, direction.x)
 
-    drawLine(DuelAccentViolet.copy(alpha = alpha), center, tip, strokeWidth = GameConstants.AIM_LINE_STROKE_WIDTH_DP.dp.toPx())
+    drawLine(color, center, tip, strokeWidth = GameConstants.AIM_LINE_STROKE_WIDTH_DP.dp.toPx())
 
     val headLengthPx = GameConstants.BOW_AIM_ARROWHEAD_LENGTH_DP.dp.toPx()
     val headHalfWidthPx = GameConstants.BOW_AIM_ARROWHEAD_WIDTH_DP.dp.toPx() / 2f
@@ -897,13 +948,7 @@ private fun DrawScope.drawBowAimArrow(drag: Offset, center: Offset, maxRadiusPx:
         lineTo(rightWing.x, rightWing.y)
         close()
     }
-    drawPath(path, color = DuelAccentViolet.copy(alpha = alpha))
-}
-
-private fun DrawScope.drawCharacter(rotationDegrees: Float, center: Offset, radiusPx: Float, alpha: Float) {
-    rotate(degrees = rotationDegrees, pivot = center) {
-        drawCircle(color = DuelAccentEmber.copy(alpha = alpha), radius = radiusPx, center = center)
-    }
+    drawPath(path, color = color)
 }
 
 /** Draws a projectile with a flame-like tail that flops perpendicular to its travel direction

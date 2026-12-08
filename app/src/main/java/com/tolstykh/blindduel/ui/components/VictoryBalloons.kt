@@ -28,11 +28,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.tolstykh.blindduel.game.GameConstants
-import com.tolstykh.blindduel.ui.theme.DuelAccentEmber
-import com.tolstykh.blindduel.ui.theme.DuelAccentViolet
 import com.tolstykh.blindduel.ui.theme.DuelCrateAccent
-import com.tolstykh.blindduel.ui.theme.DuelParticle
 import com.tolstykh.blindduel.ui.theme.DuelReloadPerfectZone
+import com.tolstykh.blindduel.ui.theme.LocalDuelPalette
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -40,14 +38,6 @@ import kotlin.math.PI
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
-
-private val BALLOON_COLORS = listOf(
-    DuelAccentViolet,
-    DuelAccentEmber,
-    DuelReloadPerfectZone,
-    DuelCrateAccent,
-    DuelParticle,
-)
 
 /**
  * Victory beat for ResultScreen (also reached from Solo Test/practice mode): balloons endlessly
@@ -61,6 +51,10 @@ fun VictoryBalloons(
     modifier: Modifier = Modifier,
     onBalloonPopped: () -> Unit = {},
 ) {
+    val palette = LocalDuelPalette.current
+    val colors = remember(palette) {
+        listOf(palette.accent, palette.self, DuelReloadPerfectZone, DuelCrateAccent, palette.particle)
+    }
     BoxWithConstraints(modifier = modifier) {
         val density = LocalDensity.current
         val parentWidthPx = with(density) { maxWidth.toPx() }
@@ -73,6 +67,7 @@ fun VictoryBalloons(
             }
             Balloon(
                 initialDelayMs = initialDelayMs,
+                colors = colors,
                 parentWidthPx = parentWidthPx,
                 parentHeightPx = parentHeightPx,
                 density = density,
@@ -87,7 +82,7 @@ fun VictoryBalloons(
  * place. */
 private class BalloonCycle(val riseDurationMs: Int, val xFraction: Float, val color: Color, val wobblePhaseSeed: Float) {
     companion object {
-        fun random(): BalloonCycle {
+        fun random(colors: List<Color>): BalloonCycle {
             val margin = GameConstants.RESULT_BALLOON_SPAWN_MARGIN_FRACTION
             return BalloonCycle(
                 riseDurationMs = Random.nextInt(
@@ -95,7 +90,7 @@ private class BalloonCycle(val riseDurationMs: Int, val xFraction: Float, val co
                     GameConstants.RESULT_BALLOON_MAX_RISE_DURATION_MS,
                 ),
                 xFraction = margin + Random.nextFloat() * (1f - 2f * margin),
-                color = BALLOON_COLORS[Random.nextInt(BALLOON_COLORS.size)],
+                color = colors[Random.nextInt(colors.size)],
                 wobblePhaseSeed = Random.nextFloat() * (2 * PI).toFloat(),
             )
         }
@@ -120,6 +115,7 @@ private class BalloonMetrics(val widthPx: Float, val heightPx: Float, val string
 @Composable
 private fun Balloon(
     initialDelayMs: Long,
+    colors: List<Color>,
     parentWidthPx: Float,
     parentHeightPx: Float,
     density: Density,
@@ -135,7 +131,7 @@ private fun Balloon(
     val popProgress = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
 
-    val cycle = remember(generation) { BalloonCycle.random() }
+    val cycle = remember(generation, colors) { BalloonCycle.random(colors) }
     val metrics = remember(density) { BalloonMetrics.from(density) }
     val knotPath = remember(metrics) { balloonKnotPath(metrics.widthPx, metrics.heightPx) }
     val startY = parentHeightPx + metrics.heightPx + metrics.stringLengthPx

@@ -11,14 +11,15 @@ import com.tolstykh.blindduel.connection.ReplayRecorder
 import com.tolstykh.blindduel.connection.quit
 import com.tolstykh.blindduel.connection.sessionEndedEvents
 import com.tolstykh.blindduel.data.AppPreferencesRepository
+import com.tolstykh.blindduel.data.Avatar
 import com.tolstykh.blindduel.game.DuelOutcome
 import com.tolstykh.blindduel.game.GameSession
 import com.tolstykh.blindduel.sensor.Haptics
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 @HiltViewModel
 class ResultViewModel @Inject constructor(
@@ -31,6 +32,8 @@ class ResultViewModel @Inject constructor(
 
     val outcome: DuelOutcome get() = gameSession.finalOutcome
     val opponentName: String get() = gameSession.opponentName
+    val myAvatar: Avatar get() = gameSession.localAvatar
+    val opponentAvatar: Avatar get() = gameSession.opponentAvatar
     val hasReplay: Boolean get() = replayRecorder.hasRecording
 
     var sentRematch by mutableStateOf(false)

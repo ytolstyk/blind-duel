@@ -14,3 +14,8 @@ keystore.properties
 *.jks
 *.keystore
 /releases/
+
+# Play Store images (kept locally; scripts and listing text stay tracked)
+/store/screenshots/
+/store/raw/
+/store/graphics/

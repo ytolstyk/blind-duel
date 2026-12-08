@@ -16,6 +16,7 @@ import com.tolstykh.blindduel.connection.quit
 import com.tolstykh.blindduel.connection.reconnectStatus
 import com.tolstykh.blindduel.connection.sessionEndedEvents
 import com.tolstykh.blindduel.data.AppPreferencesRepository
+import com.tolstykh.blindduel.data.Avatar
 import com.tolstykh.blindduel.data.ParticleTheme
 import com.tolstykh.blindduel.data.TrailTheme
 import com.tolstykh.blindduel.game.AngleMath
@@ -207,6 +208,14 @@ class DuelViewModel @Inject constructor(
     // be tested without waiting on a crate; GameSession.practiceStartingWeapon already defaults
     // to PISTOL outside practice mode, so a real match always starts on the pistol for free.
     private val startingWeapon = gameSession.practiceStartingWeapon
+
+    /** The only avatar the duel screen ever draws — the opponent is never rendered here. */
+    val myAvatar: Avatar = gameSession.localAvatar
+
+    /** Trigger timestamp for the avatar's recoil, set by every fire path (including the laser,
+     * which never sets [outgoingShot]) — same pattern as [lastHitAtMs]. */
+    var lastFiredAtMs by mutableStateOf<Long?>(null)
+        private set
 
     /** The match's max health — host-chosen for real matches, adopted by the joiner via
      * GameMessage.Hello, or the constant default in Solo Test Mode. Computed once; see
@@ -940,6 +949,13 @@ class DuelViewModel @Inject constructor(
         }
     }
 
+    /** Everything the shooter's own device does when a shot leaves, shared by every fire path. */
+    private fun playFireCues(weaponType: WeaponType, firedAtMs: Long) {
+        lastFiredAtMs = firedAtMs
+        weaponSoundPlayer.playFireSound(weaponType)
+        haptics.fireFeedback(hapticIntensityFraction)
+    }
+
     /** Touching down with the laser equipped immediately commits its single charge and starts
      * the 1-second sweep — there is deliberately no cancel-without-spending path (high
      * risk/reward, matching a 1-shot weapon's tension). Continued dragging (handled in
@@ -953,8 +969,7 @@ class DuelViewModel @Inject constructor(
         // decoupling the two clocks so LASER_BEAM_DURATION_MS/LASER_RELOAD_DURATION_MS can never
         // interact badly regardless of how either is retuned later.
         uiState = uiState.copy(roundsRemaining = 0)
-        weaponSoundPlayer.playFireSound(WeaponType.LASER)
-        haptics.fireFeedback(hapticIntensityFraction)
+        playFireCues(WeaponType.LASER, System.currentTimeMillis())
         laserBeamJob = viewModelScope.launch {
             val accumulator = LaserBeamHitAccumulator()
             val endAt = System.currentTimeMillis() + config.laserBeamDurationMs
@@ -1146,8 +1161,7 @@ class DuelViewModel @Inject constructor(
             crateId = crate.id,
             offsetDp = crateOffsetDp,
         )
-        weaponSoundPlayer.playFireSound(config.type)
-        haptics.fireFeedback(hapticIntensityFraction)
+        playFireCues(config.type, now)
         // Spend the round on the weapon that fired, then immediately equip the crate's weapon —
         // back-to-back with no suspension in between, so there is no window for another shot to
         // observe (or be clobbered by) an in-between state. See equipWeaponFromCrate's own doc for
@@ -1219,8 +1233,7 @@ class DuelViewModel @Inject constructor(
             travelDurationMs = travelDurationMs,
             wasHit = hit,
         )
-        weaponSoundPlayer.playFireSound(weaponType)
-        haptics.fireFeedback(hapticIntensityFraction)
+        playFireCues(weaponType, now)
         spendRound(now)
 
         viewModelScope.launch {
